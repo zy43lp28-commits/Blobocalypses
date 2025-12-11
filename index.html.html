@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Blobocalypse</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom animations to match React styling */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+            50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
+        }
+        .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .animate-bounce { animation: bounce 1s infinite; }
+        
+        /* Prevent selection during game */
+        body { user-select: none; -webkit-user-select: none; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-blue-900 p-2 overflow-hidden text-white font-sans">
+
+    <div class="w-full max-w-lg relative">
+        <div class="flex justify-between items-center mb-3 px-2">
+            <h1 class="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 drop-shadow-lg animate-pulse"
+                style="text-shadow: 0 0 20px rgba(236, 72, 153, 0.5)">
+                BLOBOCALYPSE
+            </h1>
+            <button id="sound-btn"
+                class="p-3 bg-gradient-to-br from-purple-600 to-pink-600 rounded-xl hover:scale-110 hover:shadow-lg hover:shadow-pink-500/50 transition-all active:scale-95 shadow-lg"
+                style="box-shadow: 0 4px 0 rgba(0,0,0,0.3), 0 8px 20px rgba(236, 72, 153, 0.4)">
+                <i data-lucide="volume-2" class="w-5 h-5 text-white"></i>
+            </button>
+        </div>
+
+        <div class="relative border-4 border-white rounded-2xl overflow-hidden shadow-2xl bg-black"
+             style="box-shadow: 0 10px 0 rgba(0,0,0,0.3), 0 20px 40px rgba(0,0,0,0.5)">
+            
+            <canvas id="gameCanvas" class="block w-full touch-none cursor-pointer"></canvas>
+
+            <div id="menu-overlay" class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/95 via-purple-900/95 to-black/95 backdrop-blur-sm z-20">
+                <div class="text-center space-y-4 p-6 max-w-sm w-full h-full overflow-y-auto">
+                    <h2 class="text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 mb-3 animate-pulse"
+                        style="text-shadow: 0 0 30px rgba(236, 72, 153, 0.8)">
+                        LETS GOOOO
+                    </h2>
+                    <p class="text-yellow-400 text-sm font-bold animate-bounce drop-shadow-lg">
+                        🚀 DOUBLE TAP = DOUBLE JUMP 🚀
+                    </p>
+                    
+                    <div class="bg-gradient-to-br from-black/70 to-purple-900/70 p-5 rounded-2xl border-2 border-purple-400 shadow-lg"
+                         style="box-shadow: 0 6px 0 rgba(0,0,0,0.3), 0 10px 30px rgba(168, 85, 247, 0.4), inset 0 2px 0 rgba(255,255,255,0.1)">
+                        <p class="text-white text-sm mb-4 font-bold drop-shadow">SELECT YOUR BLOB</p>
+                        <div id="skins-grid" class="grid grid-cols-3 gap-3">
+                            </div>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-black/70 to-yellow-900/70 p-5 rounded-2xl border-2 border-yellow-400 space-y-3 shadow-lg"
+                         style="box-shadow: 0 6px 0 rgba(0,0,0,0.3), 0 10px 30px rgba(250, 204, 21, 0.4), inset 0 2px 0 rgba(255,255,255,0.1)">
+                        <div class="flex items-center justify-center gap-2">
+                            <i data-lucide="trophy" class="text-yellow-400 drop-shadow-lg"></i>
+                            <p class="text-yellow-400 font-black text-lg drop-shadow-lg">LEADERBOARD</p>
+                        </div>
+                        <div class="space-y-2 text-base">
+                            <div class="flex justify-between items-center bg-black/40 p-3 rounded-xl border-2 border-green-500/50">
+                                <span class="text-green-400 font-bold drop-shadow">👑 YOUR BEST</span>
+                                <span id="menu-highscore" class="text-white font-black text-2xl drop-shadow-lg">0</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-black/40 p-3 rounded-xl border-2 border-red-500/50">
+                                <span class="text-red-400 font-bold drop-shadow">🌍 WORLD</span>
+                                <span id="menu-worldrecord" class="text-white font-black text-2xl drop-shadow-lg">9999</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="start-btn" class="w-full px-8 py-5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-2xl font-black text-xl text-white shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 border-b-4 border-indigo-900 group">
+                        <i data-lucide="zap" class="group-hover:rotate-12 transition-transform"></i>
+                        PLAY NOW
+                    </button>
+                </div>
+            </div>
+
+            <div id="gameover-overlay" class="absolute inset-0 flex items-center justify-center bg-black/90 z-20 hidden">
+                <div class="text-center space-y-6 p-8 animate-in fade-in zoom-in duration-300">
+                    <h2 class="text-6xl font-black text-red-500 drop-shadow-[0_0_15px_rgba(239,68,68,0.8)] animate-pulse">
+                        WASTED
+                    </h2>
+                    
+                    <div class="bg-gray-900/80 p-6 rounded-2xl border-2 border-gray-700 backdrop-blur-md">
+                        <p class="text-gray-400 text-sm font-bold mb-1">FINAL SCORE</p>
+                        <p id="final-score" class="text-5xl font-black text-white mb-4 bg-clip-text text-transparent bg-gradient-to-b from-white to-gray-400">0</p>
+                        
+                        <div class="flex justify-center gap-8 border-t border-gray-700 pt-4">
+                            <div>
+                                <p class="text-xs text-gray-500 font-bold">BEST</p>
+                                <p id="go-highscore" class="text-xl font-bold text-yellow-400">0</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500 font-bold">COMBO</p>
+                                <p id="go-combo" class="text-xl font-bold text-pink-400">x0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="restart-btn" class="group relative px-8 py-4 bg-white text-black rounded-xl font-black text-lg hover:scale-105 active:scale-95 transition-all shadow-[0_0_20px_rgba(255,255,255,0.4)] flex items-center justify-center gap-2 mx-auto">
+                        <i data-lucide="rotate-ccw" class="group-hover:-rotate-180 transition-transform duration-500"></i>
+                        TRY AGAIN
+                    </button>
+                    
+                    <button id="menu-btn" class="text-gray-400 text-sm font-bold hover:text-white transition-colors underline decoration-2 decoration-transparent hover:decoration-white underline-offset-4">
+                        BACK TO MENU
+                    </button>
+                </div>
+            </div>
+
+            <div id="hud" class="absolute top-0 left-0 right-0 p-4 flex justify-between items-start pointer-events-none z-10 hidden">
+                <div class="flex flex-col gap-2">
+                    <div class="bg-black/40 backdrop-blur-md px-4 py-2 rounded-xl border border-white/20">
+                        <span class="text-xs text-gray-400 font-bold block">SCORE</span>
+                        <span id="hud-score" class="text-2xl font-black text-white font-mono">0</span>
+                    </div>
+                    <div id="combo-container" class="opacity-0 transition-opacity duration-300">
+                        <div class="bg-gradient-to-r from-pink-500/80 to-purple-500/80 backdrop-blur-md px-3 py-1 rounded-lg border border-white/20 inline-block transform -rotate-2">
+                            <span id="hud-combo" class="text-lg font-black text-white italic">x0</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="mutation-indicator" class="hidden flex-col items-end animate-bounce">
+                    <div class="bg-yellow-500 text-black px-3 py-1 rounded-lg font-black text-xs uppercase shadow-lg transform rotate-2">
+                        MUTATED!
+                    </div>
+                    <div class="bg-black/60 backdrop-blur text-white px-2 py-1 rounded-md text-xs font-mono mt-1 border border-yellow-500/50">
+                        <span id="mutation-name"></span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- Constants & Config ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // UI Elements
+        const menuOverlay = document.getElementById('menu-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const hud = document.getElementById('hud');
+        const hudScore = document.getElementById('hud-score');
+        const hudCombo = document.getElementById('hud-combo');
+        const comboContainer = document.getElementById('combo-container');
+        const mutationIndicator = document.getElementById('mutation-indicator');
+        const mutationName = document.getElementById('mutation-name');
+        const soundBtn = document.getElementById('sound-btn');
+        const finalScoreEl = document.getElementById('final-score');
+        const goHighscoreEl = document.getElementById('go-highscore');
+        const goComboEl = document.getElementById('go-combo');
+        const menuHighscoreEl = document.getElementById('menu-highscore');
+        const menuWorldRecordEl = document.getElementById('menu-worldrecord');
+
+        // State
+        let state = {
+            score: 0,
+            highScore: 0,
+            worldRecord: 9999,
+            combo: 0,
+            isPlaying: false,
+            gameOver: false,
+            mutation: null,
+            soundOn: true,
+            selectedSkin: 'normal',
+            showMenu: true
+        };
+
+        const skins = [
+            { id: 'normal', name: 'CLASSIC', emoji: '🔴', color: '#FF1493' },
+            { id: 'neon', name: 'NEON', emoji: '⚡', color: '#00FFFF' },
+            { id: 'gold', name: 'GOLD', emoji: '👑', color: '#FFD700' },
+            { id: 'toxic', name: 'TOXIC', emoji: '☢️', color: '#7FFF00' },
+            { id: 'fire', name: 'FIRE', emoji: '🔥', color: '#FF4500' },
+            { id: 'galaxy', name: 'GALAXY', emoji: '🌌', color: '#9370DB' }
+        ];
+
+        const obstacleTypes = [
+            { type: 'hotdog', color: '#FFD700', width: 45, height: 30, points: 1 },
+            { type: 'chair', color: '#8B4513', width: 40, height: 45, points: 1 },
+            { type: 'tv', color: '#4169E1', width: 45, height: 35, points: 1 },
+            { type: 'cone', color: '#FF4500', width: 35, height: 40, points: 1 },
+            { type: 'cube', color: '#9370DB', width: 40, height: 40, points: 1, spinning: true },
+            { type: 'toaster', color: '#C0C0C0', width: 40, height: 28, points: 1, flying: true },
+            { type: 'candy', color: '#FF69B4', width: 30, height: 30, points: 2, absorbable: true },
+            { type: 'spike', color: '#DC143C', width: 42, height: 42, points: -1, hazard: true }
+        ];
+
+        const mutations = ['rocket', 'cube', 'giant', 'tiny'];
+
+        // Game Logic Object
+        let game = {
+            blob: { x: 0, y: 0, vx: 0, vy: 0, radius: 25, squash: 1, stretch: 1, angle: 0, grounded: false, color: '#FF1493', type: 'normal', canDoubleJump: true, hasDoubleJumped: false },
+            camera: { x: 0, shake: 0, shakeIntensity: 0 },
+            obstacles: [],
+            platforms: [],
+            powerUps: [],
+            particles: [],
+            score: 0,
+            distance: 0,
+            speed: 2,
+            combo: 0,
+            comboTimer: 0,
+            mutationTimer: 0,
+            gameTime: 0,
+            chaosEvent: null,
+            chaosTimer: 0,
+            gravity: 0.5,
+            bgOffset: 0,
+            flashTimer: 0,
+            started: false
+        };
+
+        let lastClickTime = 0;
+        let animationFrameId;
+
+        // --- Audio System ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        const playSound = (type) => {
+            if (!state.soundOn) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            try {
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                switch(type) {
+                    case 'jump':
+                        oscillator.frequency.value = 400;
+                        gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                        oscillator.start(audioCtx.currentTime);
+                        oscillator.stop(audioCtx.currentTime + 0.1);
+                        break;
+                    case 'doubleJump':
+                        oscillator.frequency.value = 600;
+                        gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                        oscillator.start(audioCtx.currentTime);
+                        oscillator.stop(audioCtx.currentTime + 0.15);
+                        break;
+                    case 'hit':
+                        oscillator.frequency.value = 200;
+                        gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                        oscillator.start(audioCtx.currentTime);
+                        oscillator.stop(audioCtx.currentTime + 0.15);
+                        break;
+                    case 'collect':
+                        oscillator.frequency.value = 800;
+                        gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                        oscillator.start(audioCtx.currentTime);
+                        oscillator.stop(audioCtx.currentTime + 0.2);
+                        break;
+                    case 'die':
+                        oscillator.frequency.value = 100;
+                        gainNode.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                        oscillator.start(audioCtx.currentTime);
+                        oscillator.stop(audioCtx.currentTime + 0.5);
+                        break;
+                }
+            } catch (e) {
+                console.log('Audio error:', e);
+            }
+        };
+
+        // --- Helper Functions ---
+        
+        const createParticles = (x, y, color, count) => {
+            for (let i = 0; i < count; i++) {
+                game.particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6 - 2,
+                    life: 25 + Math.random() * 15,
+                    maxLife: 25,
+                    color: color,
+                    size: 2 + Math.random() * 4
+                });
+            }
+        };
+
+        const spawnObstacle = () => {
+            const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+            const groundY = canvas.height * 0.75;
+            const y = groundY - 20 + Math.random() * 20;
+            
+            game.obstacles.push({
+                type: type.type,
+                color: type.color,
+                width: type.width,
+                height: type.height,
+                points: type.points,
+                spinning: type.spinning || false,
+                flying: type.flying || false,
+                absorbable: type.absorbable || false,
+                hazard: type.hazard || false,
+                x: canvas.width + 100,
+                y: y,
+                baseY: y,
+                angle: 0,
+                wobble: Math.random() * Math.PI * 2
+            });
+        };
+
+        const spawnPlatform = () => {
+            const groundY = canvas.height * 0.75;
+            const platformY = groundY - 80 - Math.random() * 120;
+            
+            game.platforms.push({
+                x: canvas.width + 100,
+                y: platformY,
+                width: 80 + Math.random() * 40,
+                height: 18,
+                color: '#FF69B4',
+                wobble: Math.random() * Math.PI * 2
+            });
+        };
+
+        const spawnPowerUp = () => {
+            game.powerUps.push({
+                x: canvas.width + 100,
+                y: canvas.height * 0.4 + Math.random() * 100,
+                type: Math.random() > 0.5 ? 'mutate' : 'shield', // Note: shield logic not fully impl in source, acts as generic pickup
+                angle: 0,
+                size: 20,
+                pulse: 0
+            });
+        };
+
+        const triggerChaosEvent = () => {
+            const events = ['gravity', 'multiply', 'speed', 'glitch'];
+            game.chaosEvent = events[Math.floor(Math.random() * events.length)];
+            game.chaosTimer = 180;
+            game.camera.shakeIntensity = 5;
+            game.flashTimer = 10;
+        };
+
+        // --- Core Game Loop ---
+
+        const update = () => {
+            if (!game.started) return;
+
+            game.gameTime++;
+            game.distance += game.speed * 0.1;
+            game.score = Math.floor(game.distance);
+            game.bgOffset = (game.bgOffset + game.speed * 0.5) % 400;
+
+            game.speed = Math.min(2 + game.gameTime * 0.0003, 5);
+
+            // Camera Shake
+            if (game.camera.shakeIntensity > 0) {
+                game.camera.shake = (Math.random() - 0.5) * game.camera.shakeIntensity;
+                game.camera.shakeIntensity *= 0.9;
+            } else {
+                game.camera.shake = 0;
+            }
+
+            const blob = game.blob;
+            
+            // Mutation Logic
+            if (game.mutationTimer > 0) {
+                game.mutationTimer--;
+                if (game.mutationTimer === 0) {
+                    blob.type = 'normal';
+                    blob.radius = 25;
+                    blob.color = skins.find(s => s.id === state.selectedSkin).color;
+                    state.mutation = null;
+                    renderUI(); // Update mutation UI
+                }
+            }
+
+            // Chaos: Gravity
+            let gravityMultiplier = 1;
+            if (game.chaosEvent === 'gravity' && game.chaosTimer > 0) {
+                gravityMultiplier = -1;
+            }
+
+            // Physics
+            blob.vy += game.gravity * gravityMultiplier;
+            blob.y += blob.vy;
+            blob.vx *= 0.8;
+
+            const groundY = canvas.height * 0.75;
+            
+            // Ground Collision
+            if (blob.y + blob.radius > groundY) {
+                blob.y = groundY - blob.radius;
+                blob.vy = 0;
+                blob.grounded = true;
+                blob.canDoubleJump = true;
+                blob.hasDoubleJumped = false;
+                blob.squash = 1.3;
+                blob.stretch = 0.7;
+                createParticles(blob.x, groundY, blob.color, 3);
+            } else {
+                blob.grounded = false;
+            }
+
+            // Ceiling Collision
+            if (blob.y - blob.radius < 50) {
+                blob.y = 50 + blob.radius;
+                blob.vy = 0;
+            }
+
+            // Animation Physics
+            blob.squash += (1 - blob.squash) * 0.1;
+            blob.stretch += (1 - blob.stretch) * 0.1;
+            blob.angle += 0.05;
+
+            // Spawners
+            if (Math.random() < 0.012 + game.gameTime * 0.000008) spawnObstacle();
+            if (Math.random() < 0.008) spawnPlatform();
+            if (Math.random() < 0.004) spawnPowerUp();
+
+            // Chaos Timer
+            if (game.chaosTimer > 0) {
+                game.chaosTimer--;
+                if (game.chaosTimer === 0) game.chaosEvent = null;
+            } else if (Math.random() < 0.001 && game.gameTime > 300) {
+                triggerChaosEvent();
+            }
+
+            // Platforms Logic
+            game.platforms = game.platforms.filter(plat => {
+                plat.x -= game.speed;
+                plat.wobble += 0.03;
+
+                const blobBottom = blob.y + blob.radius;
+                const blobTop = blob.y - blob.radius;
+                const platTop = plat.y;
+                const platBottom = plat.y + plat.height;
+
+                if (blob.x > plat.x - plat.width / 2 && 
+                    blob.x < plat.x + plat.width / 2 &&
+                    blobBottom >= platTop && 
+                    blobTop < platBottom &&
+                    blob.vy > 0) {
+                    blob.y = platTop - blob.radius;
+                    blob.vy = 0;
+                    blob.grounded = true;
+                    blob.canDoubleJump = true;
+                    blob.hasDoubleJumped = false;
+                    createParticles(blob.x, platTop, plat.color, 5);
+                }
+                return plat.x > -150;
+            });
+
+            // Obstacles Logic
+            game.obstacles = game.obstacles.filter(obs => {
+                obs.x -= game.speed * (game.chaosEvent === 'speed' ? 1.5 : 1);
+                obs.wobble += 0.1;
+                if (obs.spinning) obs.angle += 0.1;
+                if (obs.flying) obs.y = obs.baseY + Math.sin(obs.wobble) * 15;
+
+                const dx = blob.x - obs.x;
+                const dy = blob.y - obs.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < blob.radius + Math.max(obs.width, obs.height) / 2) {
+                    if (obs.hazard) {
+                        endGame();
+                        return false;
+                    } else if (obs.absorbable) {
+                        game.score += obs.points * (game.combo + 1);
+                        game.combo++;
+                        game.comboTimer = 60;
+                        createParticles(obs.x, obs.y, obs.color, 15);
+                        playSound('collect');
+                        game.camera.shakeIntensity = 3;
+                        game.flashTimer = 5;
+                        updateHUD();
+                        return false;
+                    } else {
+                        game.score += obs.points;
+                        blob.vy = -7;
+                        blob.vx = (blob.x - obs.x) * 0.3;
+                        createParticles(obs.x, obs.y, obs.color, 8);
+                        playSound('hit');
+                        game.camera.shakeIntensity = 2;
+                        updateHUD();
+                        return false;
+                    }
+                }
+                return obs.x > -100;
+            });
+
+            if (game.chaosEvent === 'multiply' && Math.random() < 0.05) spawnObstacle();
+
+            // PowerUps Logic
+            game.powerUps = game.powerUps.filter(p => {
+                p.x -= game.speed;
+                p.angle += 0.1;
+                p.pulse += 0.1;
+                
+                const dx = blob.x - p.x;
+                const dy = blob.y - p.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < blob.radius + p.size) {
+                    if (p.type === 'mutate') {
+                        const mut = mutations[Math.floor(Math.random() * mutations.length)];
+                        blob.type = mut;
+                        game.mutationTimer = 300;
+                        state.mutation = mut;
+                        
+                        if (mut === 'rocket') { blob.color = '#FF4500'; blob.radius = 22; }
+                        else if (mut === 'cube') { blob.color = '#9370DB'; blob.radius = 24; }
+                        else if (mut === 'giant') { blob.color = '#FFD700'; blob.radius = 40; }
+                        else if (mut === 'tiny') { blob.color = '#00FFFF'; blob.radius = 13; }
+                        
+                        renderUI(); // Show mutation badge
+                    }
+                    createParticles(p.x, p.y, '#FFD700', 20);
+                    playSound('collect');
+                    return false;
+                }
+                return p.x > -50;
+            });
+
+            // Particles Logic
+            game.particles = game.particles.filter(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.3;
+                p.life--;
+                return p.life > 0;
+            });
+
+            // Combo Timer
+            if (game.comboTimer > 0) {
+                game.comboTimer--;
+                if (game.comboTimer === 0) {
+                    game.combo = 0;
+                    updateHUD();
+                }
+            }
+
+            if (game.flashTimer > 0) game.flashTimer--;
+
+            state.score = game.score;
+            state.combo = game.combo;
+            updateHUD(); // Constantly update score
+        };
+
+        const draw = () => {
+            const shake = game.camera.shake;
+            ctx.save();
+            ctx.translate(shake, shake);
+
+            // Background
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, game.chaosEvent ? '#FF00FF' : '#1a0033');
+            gradient.addColorStop(1, game.chaosEvent ? '#00FFFF' : '#330066');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // BG Pillars
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            for (let i = 0; i < 5; i++) {
+                const x = (game.bgOffset + i * 100) % canvas.width;
+                ctx.fillRect(x, 0, 50, canvas.height);
+            }
+
+            // Glitch Effect
+            if (game.chaosEvent === 'glitch' && Math.random() < 0.3) {
+                ctx.fillStyle = 'rgba(' + Math.floor(Math.random() * 255) + ',' + Math.floor(Math.random() * 255) + ',' + Math.floor(Math.random() * 255) + ', 0.2)';
+                ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 80, 40);
+            }
+
+            // Ground
+            const groundY = canvas.height * 0.75;
+            const groundGrad = ctx.createLinearGradient(0, groundY, 0, canvas.height);
+            groundGrad.addColorStop(0, '#3a0060');
+            groundGrad.addColorStop(1, '#1a0030');
+            ctx.fillStyle = groundGrad;
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            
+            ctx.strokeStyle = '#6a00a0';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 15; i++) {
+                const x = ((game.bgOffset * 2) + i * 30) % canvas.width;
+                ctx.beginPath();
+                ctx.moveTo(x, groundY);
+                ctx.lineTo(x + 15, canvas.height);
+                ctx.stroke();
+            }
+
+            // Platforms
+            game.platforms.forEach(plat => {
+                ctx.save();
+                ctx.translate(plat.x, plat.y + Math.sin(plat.wobble) * 3);
+                ctx.shadowColor = plat.color;
+                ctx.shadowBlur = 15;
+                const grad = ctx.createLinearGradient(0, 0, 0, plat.height);
+                grad.addColorStop(0, plat.color);
+                grad.addColorStop(0.5, '#D946EF');
+                grad.addColorStop(1, '#9333EA');
+                ctx.fillStyle = grad;
+                ctx.fillRect(-plat.width / 2, 0, plat.width, plat.height);
+                ctx.strokeStyle = '#FFF';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(-plat.width / 2, 0, plat.width, plat.height);
+                const highlight = ctx.createLinearGradient(0, 0, 0, plat.height / 2);
+                highlight.addColorStop(0, 'rgba(255, 255, 255, 0.6)');
+                highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = highlight;
+                ctx.fillRect(-plat.width / 2 + 5, 2, plat.width - 10, plat.height / 2);
+                ctx.restore();
+            });
+
+            // Particles
+            game.particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / p.maxLife;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 5;
+                ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+                ctx.shadowBlur = 0;
+            });
+            ctx.globalAlpha = 1;
+
+            // Obstacles
+            game.obstacles.forEach(obs => {
+                ctx.save();
+                ctx.translate(obs.x, obs.y);
+                if (obs.angle) ctx.rotate(obs.angle);
+                ctx.shadowColor = obs.color;
+                ctx.shadowBlur = obs.hazard ? 20 : 10;
+                const grad = ctx.createRadialGradient(0, -obs.height/4, 0, 0, 0, Math.max(obs.width, obs.height));
+                grad.addColorStop(0, obs.color);
+                grad.addColorStop(1, obs.hazard ? '#8B0000' : obs.color);
+                ctx.fillStyle = grad;
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 4;
+                
+                if (obs.hazard) {
+                    ctx.beginPath();
+                    for (let i = 0; i < 8; i++) {
+                        const angle = (Math.PI * 2 * i) / 8;
+                        const r = i % 2 === 0 ? obs.width/2 : obs.width/4;
+                        ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#FF0000';
+                    ctx.shadowBlur = 15;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, obs.width/4, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(-obs.width/2, -obs.height/2, obs.width, obs.height);
+                    ctx.strokeRect(-obs.width/2, -obs.height/2, obs.width, obs.height);
+                    const highlight = ctx.createLinearGradient(-obs.width/2, -obs.height/2, obs.width/2, obs.height/2);
+                    highlight.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+                    highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = highlight;
+                    ctx.fillRect(-obs.width/2 + 3, -obs.height/2 + 3, obs.width/2, obs.height/2);
+                }
+                ctx.restore();
+            });
+
+            // PowerUps
+            game.powerUps.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.angle);
+                const pulseSize = p.size + Math.sin(p.pulse) * 3;
+                ctx.shadowColor = '#FFD700';
+                ctx.shadowBlur = 20;
+                const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, pulseSize);
+                grad.addColorStop(0, '#FFD700');
+                grad.addColorStop(0.5, '#FF69B4');
+                grad.addColorStop(1, '#9370DB');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    const angle = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+                    const r = i % 2 === 0 ? pulseSize : pulseSize / 2;
+                    if (i === 0) ctx.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+                    else ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#FFF';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // The Blob
+            if (game.started) {
+                const blob = game.blob;
+                ctx.save();
+                ctx.translate(blob.x, blob.y);
+                ctx.shadowColor = blob.color;
+                ctx.shadowBlur = 20;
+
+                if (blob.type === 'cube') {
+                    ctx.rotate(blob.angle);
+                    const cubeGrad = ctx.createLinearGradient(-blob.radius, -blob.radius, blob.radius, blob.radius);
+                    cubeGrad.addColorStop(0, blob.color);
+                    cubeGrad.addColorStop(1, '#000');
+                    ctx.fillStyle = cubeGrad;
+                    ctx.fillRect(-blob.radius * blob.squash, -blob.radius * blob.stretch, 
+                                 blob.radius * 2 * blob.squash, blob.radius * 2 * blob.stretch);
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(-blob.radius * blob.squash, -blob.radius * blob.stretch, 
+                                   blob.radius * 2 * blob.squash, blob.radius * 2 * blob.stretch);
+                } else if (blob.type === 'rocket') {
+                    ctx.shadowColor = '#FF4500';
+                    ctx.shadowBlur = 25;
+                    ctx.fillStyle = '#FF4500';
+                    ctx.beginPath();
+                    ctx.moveTo(-blob.radius, 0);
+                    ctx.lineTo(-blob.radius - 15, -10);
+                    ctx.lineTo(-blob.radius - 15, 10);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    const rocketGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, blob.radius);
+                    rocketGrad.addColorStop(0, blob.color);
+                    rocketGrad.addColorStop(1, '#8B0000');
+                    ctx.fillStyle = rocketGrad;
+                    
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, blob.radius * blob.squash, blob.radius * blob.stretch, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                } else {
+                    const blobGrad = ctx.createRadialGradient(0, -blob.radius/2, 0, 0, 0, blob.radius);
+                    blobGrad.addColorStop(0, blob.color);
+                    blobGrad.addColorStop(1, '#000');
+                    ctx.fillStyle = blobGrad;
+                    
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, blob.radius * blob.squash, blob.radius * blob.stretch, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                    
+                    const eyeSize = Math.max(5, blob.radius * 0.25);
+                    ctx.shadowBlur = 5;
+                    ctx.shadowColor = '#FFF';
+                    ctx.fillStyle = '#FFF';
+                    ctx.beginPath();
+                    ctx.arc(-8 * blob.squash, -4 * blob.stretch, eyeSize, 0, Math.PI * 2);
+                    ctx.arc(8 * blob.squash, -4 * blob.stretch, eyeSize, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(-8 * blob.squash, -4 * blob.stretch, eyeSize * 0.5, 0, Math.PI * 2);
+                    ctx.arc(8 * blob.squash, -4 * blob.stretch, eyeSize * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#FFF';
+                    ctx.beginPath();
+                    ctx.arc(-8 * blob.squash - 2, -4 * blob.stretch - 2, eyeSize * 0.2, 0, Math.PI * 2);
+                    ctx.arc(8 * blob.squash - 2, -4 * blob.stretch - 2, eyeSize * 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            if (game.flashTimer > 0) {
+                ctx.fillStyle = 'rgba(255, 255, 255, ' + (game.flashTimer / 10) + ')';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            ctx.restore();
+        };
+
+        const gameLoop = () => {
+            update();
+            draw();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        };
+
+        // --- Interaction Logic ---
+
+        const handleJump = (e) => {
+            if (e) e.preventDefault(); // Stop double-tap zoom
+            
+            if (!state.isPlaying || state.gameOver) return;
+            
+            const blob = game.blob;
+            const currentTime = Date.now();
+            const timeSinceLastClick = currentTime - lastClickTime;
+
+            if (timeSinceLastClick < 300 && !blob.grounded && blob.canDoubleJump && !blob.hasDoubleJumped) {
+                blob.vy = -13;
+                blob.hasDoubleJumped = true;
+                blob.canDoubleJump = false;
+                
+                for (let i = 0; i < 10; i++) {
+                    game.particles.push({
+                        x: blob.x,
+                        y: blob.y,
+                        vx: (Math.random() - 0.5) * 8,
+                        vy: (Math.random() - 0.5) * 8 - 2,
+                        life: 30,
+                        maxLife: 30,
+                        color: blob.color,
+                        size: 3 + Math.random() * 5
+                    });
+                }
+                
+                playSound('doubleJump');
+                game.camera.shakeIntensity = 2;
+            } else if (blob.grounded) {
+                blob.vy = -14;
+                blob.grounded = false;
+                blob.stretch = 1.3;
+                blob.squash = 0.7;
+                playSound('jump');
+            }
+
+            lastClickTime = currentTime;
+        };
+
+        const startGame = () => {
+            // Resume Audio Context on first interaction
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            state.showMenu = false;
+            state.isPlaying = true;
+            state.gameOver = false;
+            state.score = 0;
+            state.combo = 0;
+            state.mutation = null;
+            
+            // Reset Game Object
+            game.blob.x = canvas.width * 0.3;
+            game.blob.y = canvas.height * 0.6;
+            game.blob.vx = 0;
+            game.blob.vy = 0;
+            game.blob.grounded = true;
+            game.blob.canDoubleJump = true;
+            game.blob.hasDoubleJumped = false;
+            game.obstacles = [];
+            game.platforms = [];
+            game.powerUps = [];
+            game.particles = [];
+            game.score = 0;
+            game.distance = 0;
+            game.combo = 0;
+            game.gameTime = 0;
+            game.speed = 2;
+            game.mutationTimer = 0;
+            game.blob.type = 'normal';
+            game.blob.radius = 25;
+            game.blob.color = skins.find(s => s.id === state.selectedSkin).color;
+            game.chaosEvent = null;
+            game.chaosTimer = 0;
+            game.started = true;
+
+            renderUI();
+        };
+
+        const endGame = () => {
+            game.started = false;
+            state.gameOver = true;
+            state.isPlaying = false;
+            playSound('die');
+            
+            if (game.score > state.highScore) state.highScore = game.score;
+            if (game.score > state.worldRecord) state.worldRecord = game.score;
+
+            renderUI();
+        };
+
+        // --- UI Rendering ---
+
+        const generateSkinButtons = () => {
+            const grid = document.getElementById('skins-grid');
+            grid.innerHTML = '';
+            skins.forEach(skin => {
+                const btn = document.createElement('button');
+                const isSelected = state.selectedSkin === skin.id;
+                
+                // Styling based on selection
+                let classes = 'p-3 rounded-xl border-2 transition-all active:scale-95 hover:scale-105 flex flex-col items-center ';
+                classes += isSelected 
+                    ? 'border-white bg-gradient-to-br from-white/30 to-white/10 scale-105 shadow-lg shadow-white/30 ' 
+                    : 'border-white/40 bg-gradient-to-br from-white/10 to-transparent hover:border-white/60 hover:shadow-lg hover:shadow-purple-500/30 ';
+                
+                btn.className = classes;
+
+                if (isSelected) {
+                    btn.style.boxShadow = '0 4px 0 rgba(255,255,255,0.3), 0 8px 20px rgba(255,255,255,0.2), inset 0 2px 0 rgba(255,255,255,0.3)';
+                } else {
+                    btn.style.boxShadow = '0 3px 0 rgba(0,0,0,0.3), 0 6px 15px rgba(0,0,0,0.2)';
+                }
+
+                btn.innerHTML = `
+                    <div class="w-10 h-10 rounded-full mb-2 shadow-lg" 
+                         style="background-color: ${skin.color}; box-shadow: 0 4px 0 rgba(0,0,0,0.3), 0 8px 15px ${skin.color}80, inset 0 2px 0 rgba(255,255,255,0.3)"></div>
+                    <p class="text-white text-xs font-bold drop-shadow">${skin.emoji}</p>
+                    <p class="text-white text-xs font-bold drop-shadow">${skin.name}</p>
+                `;
+
+                btn.onclick = () => {
+                    state.selectedSkin = skin.id;
+                    generateSkinButtons(); // Re-render to update classes
+                };
+                grid.appendChild(btn);
+            });
+        };
+
+        const updateHUD = () => {
+            hudScore.innerText = state.score;
+            
+            if (state.combo > 0) {
+                hudCombo.innerText = `x${state.combo}`;
+                comboContainer.style.opacity = '1';
+            } else {
+                comboContainer.style.opacity = '0';
+            }
+
+            if (state.mutation) {
+                mutationIndicator.style.display = 'flex';
+                mutationName.innerText = state.mutation.toUpperCase();
+            } else {
+                mutationIndicator.style.display = 'none';
+            }
+        };
+
+        const renderUI = () => {
+            // Update Overlays visibility
+            if (state.showMenu) {
+                menuOverlay.classList.remove('hidden');
+                menuHighscoreEl.innerText = state.highScore;
+                menuWorldRecordEl.innerText = state.worldRecord;
+                generateSkinButtons();
+            } else {
+                menuOverlay.classList.add('hidden');
+            }
+
+            if (state.gameOver) {
+                gameoverOverlay.classList.remove('hidden');
+                finalScoreEl.innerText = game.score;
+                goHighscoreEl.innerText = state.highScore;
+                goComboEl.innerText = 'x' + state.combo;
+                hud.classList.add('hidden');
+            } else {
+                gameoverOverlay.classList.add('hidden');
+            }
+
+            if (state.isPlaying && !state.gameOver) {
+                hud.classList.remove('hidden');
+                updateHUD();
+            }
+        };
+
+        // --- Initialization ---
+
+        const updateCanvasSize = () => {
+            const width = Math.min(window.innerWidth - 32, 500);
+            const height = Math.min(window.innerHeight - 200, 700);
+            canvas.width = width;
+            canvas.height = height;
+        };
+
+        window.addEventListener('resize', updateCanvasSize);
+        updateCanvasSize();
+
+        // Event Listeners
+        canvas.addEventListener('mousedown', handleJump);
+        canvas.addEventListener('touchstart', handleJump, { passive: false });
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            state.gameOver = false;
+            state.showMenu = true;
+            renderUI();
+        });
+
+        soundBtn.addEventListener('click', () => {
+            state.soundOn = !state.soundOn;
+            // Toggle icon
+            const icon = soundBtn.querySelector('i');
+            // Re-create icon using Lucide primitive since we are replacing attribs
+            if(state.soundOn) {
+                soundBtn.innerHTML = '<i data-lucide="volume-2" class="w-5 h-5 text-white"></i>';
+            } else {
+                soundBtn.innerHTML = '<i data-lucide="volume-x" class="w-5 h-5 text-white"></i>';
+            }
+            lucide.createIcons();
+        });
+
+        // Initialize
+        lucide.createIcons();
+        generateSkinButtons();
+        gameLoop(); // Start drawing loop immediately for background
+        
+    </script>
+</body>
+</html>
